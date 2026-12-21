@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prepara email</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 16px; background: #f4f4f5; color: #18181b; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  .meta { font-size: 14px; margin-bottom: 12px; line-height: 1.5; word-break: break-word; }
+  .meta b { display: inline-block; min-width: 4.5em; }
+  .btn { display: block; width: 100%; box-sizing: border-box; padding: 16px; margin: 10px 0; border: 0; border-radius: 10px;
+         font-size: 18px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+  #copy { background: #2563eb; color: #fff; }
+  #copy.done { background: #16a34a; }
+  #open { background: #18181b; color: #fff; }
+  .hint { font-size: 13px; color: #52525b; text-align: center; margin: 4px 0 16px; }
+  #email { background: #fff; border-radius: 10px; padding: 16px; font-family: Arial, sans-serif; font-size: 15px; line-height: 1.5; }
+  #err { display: none; background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="err">Link incompleto: manca l'indirizzo email.</div>
+
+  <div class="meta">
+    <div><b>A:</b> <span id="to"></span></div>
+    <div><b>Oggetto:</b> <span id="subject"></span></div>
+  </div>
+
+  <button class="btn" id="copy">1. Copia testo</button>
+  <a class="btn" id="open" href="#">2. Apri Mail</a>
+  <p class="hint">Nella nuova email: tieni premuto nel corpo → Incolla.</p>
+
+  <!-- The email body. Only this element is copied. Keep styles inline so they survive the paste. -->
+  <div id="email"><div id="body">
+<p>Buongiorno,</p>
+<p>mi chiamo <span class="f-name"></span> e vi contatto da <b class="f-company"></b>, azienda leader nelle soluzioni adesive, con un forte impegno verso la <b>sostenibilità</b> e l’<b>efficienza energetica</b>.</p>
+<p id="personal" style="display:none"></p>
+<p>Vi scrivo per presentarvi le nostre <b>pellicole per vetri</b> – sia <b>a controllo solare</b> che <b>di sicurezza</b> – pensate per migliorare le prestazioni degli edifici in termini di comfort, risparmio energetico e protezione.</p>
+<p>Si tratta di soluzioni ideali per <b>uffici, magazzini, edifici pubblici, sanitari e industriali</b>, in grado di:</p>
+<ul>
+<li>Ridurre i consumi energetici e le emissioni di CO₂</li>
+<li>Migliorare il comfort termico e visivo degli ambienti interni</li>
+<li>Rafforzare la sicurezza di vetrate e superfici trasparenti</li>
+</ul>
+<p>Vi lascio il link a un breve video su un progetto realizzato a Venezia lo scorso anno, che offre un esempio concreto delle nostre applicazioni:<br>
+<a id="video" href="#">Guarda il video</a></p>
+<p>Trovate anche la nostra <b>brochure informativa</b> a questo link:<br><a id="brochure" href="#"></a></p>
+<p>Se il tema è di vostro interesse, sarei felice di approfondire con voi programmando un appuntamento.</p>
+<p>Cordiali saluti,<br><span class="f-name"></span><br><span class="f-company"></span></p>
+  </div></div>
+</div>
+
+<script>
+  // Everything specific travels in the URL fragment, which browsers never send to the server, so this
+  // public page holds no names or private links. The bot builds the link:
+  //   #to=<recipient>&n=<sender name>&c=<company>&v=<video URL>&b=<brochure URL>&s=<subject>&p=<personal line>
+  const params = new URLSearchParams(location.hash.slice(1));
+  const get = (k) => (params.get(k) || "").trim();
+  const to = get("to");
+  const company = get("c");
+  const subject = get("s") || (company ? company + ": " : "") + "Posatori certificati pellicole per vetri ed efficienza energetica";
+  const personal = get("p");
+
+  document.querySelectorAll(".f-name").forEach((el) => { el.textContent = get("n"); });
+  document.querySelectorAll(".f-company").forEach((el) => { el.textContent = company; });
+
+  // Only accept https links; a paragraph whose link is missing is dropped.
+  function setLink(id, url, showUrl) {
+    const a = document.getElementById(id);
+    if (/^https:\/\/\S+$/.test(url)) {
+      a.href = url;
+      if (showUrl) a.textContent = url;
+    } else {
+      a.closest("p").remove();
+    }
+  }
+  setLink("video", get("v"), false);
+  setLink("brochure", get("b"), true);
+
+  document.getElementById("subject").textContent = subject;
+  if (personal) {
+    const p = document.getElementById("personal");
+    p.textContent = personal;
+    p.style.display = "";
+  }
+
+  const open = document.getElementById("open");
+  if (/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(to)) {
+    document.getElementById("to").textContent = to;
+    open.href = "mailto:" + to + "?subject=" + encodeURIComponent(subject);
+  } else {
+    document.getElementById("err").style.display = "block";
+    document.getElementById("to").textContent = "—";
+    open.href = "mailto:?subject=" + encodeURIComponent(subject);
+  }
+
+  const body = document.getElementById("body");
+  const btn = document.getElementById("copy");
+
+  function copyBySelection() {
+    // Fallback for in-app browsers without ClipboardItem: selecting rendered HTML copies it as rich text.
+    const range = document.createRange();
+    range.selectNodeContents(body);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const ok = document.execCommand("copy");
+    sel.removeAllRanges();
+    return ok;
+  }
+
+  btn.addEventListener("click", async () => {
+    let ok = false;
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        await navigator.clipboard.write([new ClipboardItem({
+          "text/html": new Blob([body.innerHTML], { type: "text/html" }),
+          "text/plain": new Blob([body.innerText], { type: "text/plain" }),
+        })]);
+        ok = true;
+      }
+    } catch (e) { /* fall through to selection copy */ }
+    if (!ok) ok = copyBySelection();
+    btn.textContent = ok ? "✓ Copiato — ora tocca 2" : "Copia non riuscita: seleziona il testo a mano";
+    btn.classList.toggle("done", ok);
+  });
+</script>
+</body>
+</html>
