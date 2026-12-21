@@ -56,10 +56,12 @@
 <script>
   // Everything specific travels in the URL fragment, which browsers never send to the server, so this
   // public page holds no names or private links. The bot builds the link:
-  //   #to=<recipient>&n=<sender name>&c=<company>&v=<video URL>&b=<brochure URL>&s=<subject>&p=<personal line>
+  //   #to=<recipient>[,<recipient>...]&n=<sender name>&c=<company>&v=<video URL>&b=<brochure URL>&s=<subject>&p=<personal line>
   const params = new URLSearchParams(location.hash.slice(1));
   const get = (k) => (params.get(k) || "").trim();
-  const to = get("to");
+  // One or more recipients, comma-separated. Anything that doesn't look like an address is dropped.
+  const to = get("to").split(",").map((x) => x.trim())
+    .filter((x) => /^[^\s@?&#,]+@[^\s@?&#,]+\.[^\s@?&#,]+$/.test(x));
   const company = get("c");
   const subject = get("s") || (company ? company + ": " : "") + "Posatori certificati pellicole per vetri ed efficienza energetica";
   const personal = get("p");
@@ -88,9 +90,9 @@
   }
 
   const open = document.getElementById("open");
-  if (/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(to)) {
-    document.getElementById("to").textContent = to;
-    open.href = "mailto:" + to + "?subject=" + encodeURIComponent(subject);
+  if (to.length) {
+    document.getElementById("to").textContent = to.join(", ");
+    open.href = "mailto:" + to.join(",") + "?subject=" + encodeURIComponent(subject);
   } else {
     document.getElementById("err").style.display = "block";
     document.getElementById("to").textContent = "—";
