@@ -17,6 +17,7 @@
   #open { background: #18181b; color: #fff; }
   .hint { font-size: 13px; color: #52525b; text-align: center; margin: 4px 0 16px; }
   #email { background: #fff; border-radius: 10px; padding: 16px; font-family: Arial, sans-serif; font-size: 15px; line-height: 1.5; }
+  #email.copying { background: transparent; } /* so the white box isn't pasted along with the text */
   #err { display: none; background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 10px; }
 </style>
 </head>
@@ -31,7 +32,7 @@
 
   <button class="btn" id="copy">1. Copia testo</button>
   <a class="btn" id="open" href="#">2. Apri Mail</a>
-  <p class="hint">Nella nuova email: tieni premuto nel corpo → Incolla.</p>
+  <p class="hint">Nella nuova email: tieni premuto nel corpo → <b>Incolla</b>.<br>Non usare il suggerimento degli appunti della tastiera: incolla solo testo semplice.</p>
 
   <!-- The email body. Only this element is copied. Keep styles inline so they survive the paste. -->
   <div id="email"><div id="body">
@@ -103,29 +104,33 @@
   const btn = document.getElementById("copy");
 
   function copyBySelection() {
-    // Fallback for in-app browsers without ClipboardItem: selecting rendered HTML copies it as rich text.
+    // Same as a manual long-press copy. On iPhone this puts every rich format on the clipboard (web
+    // archive, RTF, HTML), which apps like Gmail read; the Clipboard API writes only HTML, which they ignore.
     const range = document.createRange();
     range.selectNodeContents(body);
     const sel = window.getSelection();
+    const box = document.getElementById("email");
+    box.classList.add("copying");
     sel.removeAllRanges();
     sel.addRange(range);
     const ok = document.execCommand("copy");
     sel.removeAllRanges();
+    box.classList.remove("copying");
     return ok;
   }
 
   btn.addEventListener("click", async () => {
     let ok = false;
+    try { ok = copyBySelection(); } catch (e) { /* fall through to the Clipboard API */ }
     try {
-      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      if (!ok && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
         await navigator.clipboard.write([new ClipboardItem({
           "text/html": new Blob([body.innerHTML], { type: "text/html" }),
           "text/plain": new Blob([body.innerText], { type: "text/plain" }),
         })]);
         ok = true;
       }
-    } catch (e) { /* fall through to selection copy */ }
-    if (!ok) ok = copyBySelection();
+    } catch (e) { /* nothing left to try */ }
     btn.textContent = ok ? "✓ Copiato — ora tocca 2" : "Copia non riuscita: seleziona il testo a mano";
     btn.classList.toggle("done", ok);
   });
